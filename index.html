@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>招聘海报生成器</title>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+
+  body{
+    padding:16px 16px 40px;
+    font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+    background:#f2f3f5;
+  }
+  .input-box{margin-bottom:10px;}
+  .input-box .tip{font-size:12px;color:#666;margin:0 0 4px 4px;}
+
+  input,textarea{
+    width:100%;
+    padding:10px 12px;
+    font-size:15px;
+    line-height:1.5;
+    border:1px solid #d0d0d0;
+    border-radius:8px;
+    background:#fff;
+    outline:none;
+    font-family:"SimSun","宋体",serif;
+  }
+  input:focus,textarea:focus{border-color:#2563eb;}
+  textarea{min-height:66px;resize:vertical;}
+
+  /* ================= 海报本体 ================= */
+  #poster{
+    width:405px;
+    max-width:100%;
+    min-height:600px;
+    margin:20px auto;
+    padding:34px 26px 28px;
+    background:#fff;
+    border:1px solid #ececec;
+    box-shadow:0 2px 14px rgba(0,0,0,.08);
+    font-family:"SimSun","宋体",serif;
+    font-size:15px;
+    line-height:1.5;
+    color:#000;
+  }
+  #poster h1{
+    font-size:18px;
+    line-height:1.4;
+    font-weight:bold;
+    text-align:center;
+    margin-bottom:10px;
+  }
+  #poster .intro{
+    font-size:15px;
+    line-height:1.5;
+    text-indent:2em;
+    text-align:justify;
+    white-space:pre-wrap;
+    word-break:break-word;
+    margin-bottom:4px;
+  }
+
+  /* 普通行：标签 + 内容并排 */
+  #poster .row{
+    display:flex;
+    align-items:flex-start;
+    min-height:1.5em;
+  }
+  #poster .row .label{
+    flex:0 0 auto;
+    font-weight:bold;
+    white-space:pre;
+  }
+  #poster .row .content{
+    flex:1 1 auto;
+    min-width:0;
+    white-space:pre-wrap;
+    word-break:break-word;
+    text-align:justify;
+  }
+
+  /* 内联行：整体作为段落，标签加粗，换行时与行首文字对齐 */
+  #poster .inline-field{
+    white-space:pre-wrap;
+    word-break:break-word;
+    text-align:justify;
+    min-height:1.5em;
+  }
+  #poster .inline-field strong{
+    font-weight:bold;
+  }
+
+  /* 堆叠行：标签独占一行，内容另起一行并左对齐 */
+  #poster .stack{
+    display:block;
+    white-space:pre-wrap;
+    word-break:break-word;
+    text-align:justify;
+    min-height:1.5em;
+  }
+  #poster .stack .label{
+    font-weight:bold;
+    display:block;
+  }
+  #poster .stack .content{
+    display:block;
+  }
+
+  /* 落款：整个区域加粗 */
+  #poster .sign{
+    margin-top:16px;
+    text-align:right;
+    line-height:1.6;
+    white-space:pre-wrap;
+    font-weight: bold;
+  }
+
+  button{
+    display:block;
+    width:380px;
+    max-width:100%;
+    margin:0 auto;
+    padding:14px;
+    font-size:17px;
+    font-family:inherit;
+    background:#2563eb;
+    color:#fff;
+    border:none;
+    border-radius:8px;
+  }
+  #previewImg{
+    display:none;
+    max-width:100%;
+    margin:15px auto 0;
+    border-radius:8px;
+  }
+</style>
+</head>
+<body>
+
+  <div class="input-box">
+    <div class="tip">大标题</div>
+    <input type="text" id="titleInput" value="大学城校区勤工助学岗位招聘（固定 JYQ）">
+  </div>
+
+  <div class="input-box">
+    <div class="tip">开头说明</div>
+    <textarea id="introInput">因工作需要，现广州中医药大学大学城校区第一临床医学院办公室欲招助理**1**名，具体情况如下：</textarea>
+  </div>
+
+  <!-- 各栏目输入框由 JS 自动生成 -->
+  <div id="fields"></div>
+
+  <div class="input-box">
+    <div class="tip">落款（自动加粗，可换行）</div>
+    <textarea id="signInput">勤工助学管理服务中心
+2026 年 9 月</textarea>
+  </div>
+
+  <!-- ================= 海报预览区 ================= -->
+  <div id="poster">
+    <h1 id="showTitle"></h1>
+    <div class="intro" id="showIntro"></div>
+    <div id="showRows"></div>
+    <div class="sign" id="showSign"></div>
+  </div>
+
+  <button onclick="generatePoster()">生成海报</button>
+  <img id="previewImg" alt="海报预览，长按保存">
+
+<script>
+/* ========================================================
+   要增删栏目，只改下面这个数组即可
+   label   : 海报里显示的加粗前缀（用全角空格可对齐）
+   value   : 默认内容，\n 代表换行，**内容** 代表加粗
+   stacked : true → 前缀单独一行，内容另起一行
+   inline  : true → 整体作为段落，换行时与行首文字对齐
+   ======================================================== */
+const FIELDS = [
+  { label:'工作地点：', value:'办公室' },
+  { label:'工作时间：', value:'周二、周三、周四\nB 班 14:30-17:00' },
+  { label:'工作内容：', value:'1、协助老师完成办公室日常事务\n2、完成部分办公室卫生打扫工作\n3、扫描、复印、整理、递送文件等' },
+  { label:'工作要求：', value:'1、工作认真细致\n2、不得迟到早退' },
+  { label:'工作待遇：', value:'23.7 元/小时' },
+  { label:'工资发放：', value:'次月月底中行卡划账' },
+  { label:'备　　注：', value:'**1、需至少满足两个班次**\n**2、大一、大二同学优先**\n3、至少工作至下学期第一个月\n4、同等条件下，家庭经济困难学生优先' },
+  { label:'报　　名：', value:'请符合条件并且有意参加此兼职的同学于**9月7日(周一)20:00前**发送**短信(短信内容需包含信息：办公室助理+姓名+性别+学号+年级专业+联系方式+可工作时间+是否为家庭经济困难学生+个人简历)**到**金同学13702732596**进行报名，报名通过者将于**9月7日**前收到明确**短信**回复，请注意查收。如有疑问也可在短信中咨询。', inline:true },
+  { label:'更多招聘信息请关注：', value:'杏林团学汇(gzucmys)', stacked:true }
+];
+
+const $ = id => document.getElementById(id);
+const fieldsBox = $('fields');
+const rowsBox   = $('showRows');
+
+/* ---------- 优化后的加粗解析函数 ---------- */
+function parseBold(text) {
+  // 1. 先转义 HTML 特殊字符，防止用户输入 < > & 破坏排版
+  let escaped = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  // 2. 使用 [\s\S] 匹配任意字符（包括换行），非贪婪匹配保证只找最近的 **
+  //    这样即便用户在 **文字** 中间按了回车，也能正常加粗
+  return escaped.replace(/\*\*([\s\S]*?)\*\*/g, '<strong>$1</strong>');
+}
+
+/* ---------- 生成输入框 + 海报栏目，并双向绑定 ---------- */
+FIELDS.forEach(f => {
+  /* 1. 输入区 */
+  const box = document.createElement('div');
+  box.className = 'input-box';
+
+  const tip = document.createElement('div');
+  tip.className = 'tip';
+  // 提示文案更明确，提醒用户成对使用
+  tip.textContent = f.label.replace(/：$/, '') + '（输入**文字**可加粗，注意星号要成对）';
+
+  const ta = document.createElement('textarea');
+  ta.value = f.value;
+
+  box.append(tip, ta);
+  fieldsBox.appendChild(box);
+
+  /* 2. 海报区渲染 */
+  if (f.inline) {
+    /* 内联模式 */
+    const div = document.createElement('div');
+    div.className = 'inline-field';
+
+    const renderInline = () => {
+      div.innerHTML = '';
+      const strong = document.createElement('strong');
+      strong.textContent = f.label;
+      div.appendChild(strong);
+      
+      const span = document.createElement('span');
+      span.innerHTML = parseBold(ta.value);
+      div.appendChild(span);
+    };
+
+    renderInline();
+    ta.addEventListener('input', renderInline);
+    rowsBox.appendChild(div);
+
+  } else if (f.stacked) {
+    /* 堆叠模式 */
+    const row = document.createElement('div');
+    row.className = 'stack';
+
+    const labelEl = document.createElement('span');
+    labelEl.className = 'label';
+    labelEl.textContent = f.label;
+
+    const contentEl = document.createElement('span');
+    contentEl.className = 'content';
+    contentEl.innerHTML = parseBold(f.value);
+
+    row.append(labelEl, contentEl);
+    rowsBox.appendChild(row);
+
+    ta.addEventListener('input', () => {
+      contentEl.innerHTML = parseBold(ta.value);
+    });
+
+  } else {
+    /* 普通并排模式 */
+    const row = document.createElement('div');
+    row.className = 'row';
+
+    const labelEl = document.createElement('span');
+    labelEl.className = 'label';
+    labelEl.textContent = f.label;
+
+    const contentEl = document.createElement('span');
+    contentEl.className = 'content';
+    contentEl.innerHTML = parseBold(f.value);
+
+    row.append(labelEl, contentEl);
+    rowsBox.appendChild(row);
+
+    ta.addEventListener('input', () => {
+      contentEl.innerHTML = parseBold(ta.value);
+    });
+  }
+});
+
+/* ---------- 标题 / 说明 / 落款 ---------- */
+$('titleInput').addEventListener('input', e => {
+  $('showTitle').textContent = e.target.value;
+});
+$('introInput').addEventListener('input', e => {
+  $('showIntro').innerHTML = parseBold(e.target.value);
+});
+$('signInput').addEventListener('input', e => {
+  $('showSign').innerHTML = parseBold(e.target.value);
+});
+
+/* ---------- 首次渲染 ---------- */
+['titleInput','introInput','signInput'].forEach(id => {
+  $(id).dispatchEvent(new Event('input'));
+});
+
+/* ---------- 生成图片 ---------- */
+function generatePoster(){
+  html2canvas($('poster'), {
+    useCORS: true,
+    scale: 2,
+    backgroundColor: '#ffffff',
+    logging: false
+  }).then(canvas => {
+    const img = $('previewImg');
+    img.src = canvas.toDataURL('image/jpeg', 0.92);
+    img.style.display = 'block';
+
+    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    if (isIOS){
+      alert('导出成功！请长按下方图片保存');
+      return;
+    }
+    canvas.toBlob(blob => {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = '招聘海报.jpg';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }, 'image/jpeg', 0.92);
+  });
+}
+</script>
+</body>
+</html>
