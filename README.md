@@ -20,7 +20,7 @@
          └── projects/
              ├── index.js        # 处理 /api/projects（获取列表、新建、清空）
              └── [id].js         # 处理 /api/projects/:id（获取单条、更新、删除）
-
+```
 
 #### ✨ 核心功能
 
