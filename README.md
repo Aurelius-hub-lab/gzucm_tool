@@ -1,7 +1,7 @@
 # gzucm_tool
 
 #### 介绍
-#招聘海报生成器 (Poster Generator)
+招聘海报生成器 (Poster Generator)
 
 这是一个基于 **Cloudflare 全栈生态** 构建的在线招聘海报生成器。它抛弃了沉重的后端服务器，利用 Cloudflare Pages 和 D1 数据库实现了极速部署与数据持久化。
 我也就是随便设计一些代码，以供勤工服务更方便喵~
