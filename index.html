@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>招聘海报生成器 · 450px</title>
+<script src="./snapdom.min.js"></script>
+<style>
+  /* ================= 主题变量 ================= */
+  :root{
+    --bg:#f2f3f5;
+    --panel-bg:#ffffff;
+    --toolbar-bg:#ffffff;
+    --text:#0f172a;
+    --text-secondary:#64748b;
+    --text-muted:#94a3b8;
+    --border:#e2e8f0;
+    --input-bg:#ffffff;
+    --input-border:#d0d0d0;
+    --input-text:#0f172a;
+    --btn-bg:#eef2f7;
+    --btn-text:#334155;
+    --btn-hover:#e2e8f0;
+    --primary:#2563eb;
+    --primary-hover:#1d4ed8;
+    --danger:#ef4444;
+    --danger-hover:#dc2626;
+    --danger-bg:#fee2e2;
+    --danger-bg-hover:#fecaca;
+    --card-bg:#ffffff;
+    --card-border:#e2e8f0;
+    --card-shadow:0 4px 16px rgba(15,23,42,.05);
+    --option-bg:#f8fafc;
+    --switch-bg:#cbd5e1;
+    --switch-active:#3b82f6;
+    --active-bg:#eff6ff;
+    --empty-text:#94a3b8;
+  }
+
+  body.dark-mode{
+    --bg:#0b1120;
+    --panel-bg:#111827;
+    --toolbar-bg:#111827;
+    --text:#e5e7eb;
+    --text-secondary:#94a3b8;
+    --text-muted:#64748b;
+    --border:#1f2937;
+    --input-bg:#0f172a;
+    --input-border:#334155;
+    --input-text:#e5e7eb;
+    --btn-bg:#1f2937;
+    --btn-text:#cbd5e1;
+    --btn-hover:#334155;
+    --primary:#3b82f6;
+    --primary-hover:#60a5fa;
+    --danger:#f87171;
+    --danger-hover:#ef4444;
+    --danger-bg:rgba(248,113,113,.15);
+    --danger-bg-hover:rgba(248,113,113,.25);
+    --card-bg:#111827;
+    --card-border:#1f2937;
+    --card-shadow:0 4px 16px rgba(0,0,0,.35);
+    --option-bg:#0f172a;
+    --switch-bg:#334155;
+    --switch-active:#60a5fa;
+    --active-bg:rgba(59,130,246,.12);
+    --empty-text:#64748b;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+
+  body{
+    padding:16px 16px 40px;
+    font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    transition:background .25s ease, color .25s ease;
+    padding-top:80px;
+  }
+
+  /* ================= 顶部工具栏 ================= */
+  .top-toolbar{
+    position:fixed;
+    top:0; left:0; right:0;
+    height:64px;
+    background:var(--toolbar-bg);
+    box-shadow:0 2px 10px rgba(0,0,0,.05);
+    z-index:100;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 16px;
+    gap:10px;
+    transition:background .25s ease;
+  }
+  .toolbar-left{display:flex;align-items:center;gap:12px;overflow:hidden;}
+  .toolbar-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+  .btn{
+    padding:8px 14px;
+    border-radius:6px;
+    font-size:14px;
+    font-family:inherit;
+    border:none;
+    cursor:pointer;
+    background:var(--btn-bg);
+    color:var(--btn-text);
+    white-space:nowrap;
+    transition:background .2s ease, color .2s ease;
+  }
+  .btn:hover{background:var(--btn-hover);}
+  .btn-primary{background:var(--primary);color:#fff;}
+  .btn-primary:hover{background:var(--primary-hover);}
+  .btn-danger{background:var(--danger);color:#fff;}
+  .btn-danger:hover{background:var(--danger-hover);}
+  .btn-mini{
+    padding:8px 10px;
+    font-size:12px;
+    border-radius:8px;
+    flex-shrink:0;
+  }
+  .project-info{font-size:13px;color:var(--text-secondary);display:flex;flex-direction:column;}
+  .project-info strong{
+    color:var(--text);
+    font-size:14px;
+    max-width:150px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+
+  /* ================= 项目列表面板 ================= */
+  .side-panel{
+    position:fixed;
+    top:64px; right:-100%;
+    width:320px; max-width:90vw; height:calc(100vh - 64px);
+    background:var(--panel-bg);
+    box-shadow:-4px 0 15px rgba(0,0,0,.1);
+    z-index:99;
+    transition:right .3s cubic-bezier(.4,0,.2,1), background .25s ease;
+    display:flex;
+    flex-direction:column;
+  }
+  .side-panel.open{right:0;}
+  .panel-header{
+    padding:16px;
+    border-bottom:1px solid var(--border);
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-weight:bold;
+  }
+  .panel-list{flex:1;overflow-y:auto;padding:8px;}
+  .project-item{
+    padding:12px;
+    border-radius:8px;
+    margin-bottom:8px;
+    border:1px solid var(--border);
+    cursor:pointer;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    transition:background .2s ease, border-color .2s ease;
+  }
+  .project-item:hover{background:var(--option-bg);border-color:var(--input-border);}
+  .project-item.active{background:var(--active-bg);border-color:var(--primary);}
+  .project-meta{flex:1;overflow:hidden;}
+  .project-name{
+    font-size:15px;
+    font-weight:bold;
+    color:var(--text);
+    margin-bottom:4px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .project-time{font-size:12px;color:var(--text-muted);}
+  .btn-delete{
+    padding:4px 8px;
+    font-size:12px;
+    background:var(--danger-bg);
+    color:var(--danger);
+    border-radius:4px;
+    margin-left:8px;
+  }
+  .btn-delete:hover{background:var(--danger-bg-hover);}
+  .empty-tip{text-align:center;color:var(--empty-text);padding:40px 20px;font-size:14px;}
+  .panel-footer{padding:16px;border-top:1px solid var(--border);text-align:center;}
+
+  /* ================= 海报选项卡片 ================= */
+  .options-card{
+    max-width:450px;
+    margin:0 auto 16px;
+    padding:14px 16px;
+    background:var(--card-bg);
+    border:1px solid var(--card-border);
+    border-radius:14px;
+    box-shadow:var(--card-shadow);
+    transition:background .25s ease, border-color .25s ease, box-shadow .25s ease;
+  }
+  .options-title{
+    font-size:14px;
+    font-weight:600;
+    color:var(--text);
+    margin-bottom:12px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .options-title::before{
+    content:"";
+    width:6px;
+    height:6px;
+    border-radius:50%;
+    background:var(--switch-active);
+  }
+  .options-grid{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px;
+  }
+  .option-item{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding:10px 12px;
+    border:1px solid var(--card-border);
+    border-radius:10px;
+    background:var(--option-bg);
+    font-size:13px;
+    color:var(--text-secondary);
+    transition:background .2s ease, border-color .2s ease;
+  }
+  .option-label{
+    font-weight:400;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .switch{
+    position:relative;
+    display:inline-block;
+    width:38px;
+    height:22px;
+    flex-shrink:0;
+  }
+  .switch input{
+    opacity:0;
+    width:0;
+    height:0;
+  }
+  .slider{
+    position:absolute;
+    cursor:pointer;
+    inset:0;
+    background:var(--switch-bg);
+    transition:background .2s ease;
+    border-radius:999px;
+  }
+  .slider:before{
+    content:"";
+    position:absolute;
+    height:16px;
+    width:16px;
+    left:3px;
+    bottom:3px;
+    background:#fff;
+    transition:transform .2s ease;
+    border-radius:50%;
+    box-shadow:0 1px 3px rgba(0,0,0,.2);
+  }
+  .switch input:checked + .slider{background:var(--switch-active);}
+  .switch input:checked + .slider:before{transform:translateX(16px);}
+
+  /* ================= 表单 ================= */
+  .input-box{margin-bottom:10px;}
+  .input-box .tip{font-size:12px;color:var(--text-secondary);margin:0 0 4px 4px;}
+  input,textarea{
+    width:100%;
+    padding:10px 12px;
+    font-size:15px;
+    line-height:1.5;
+    border:1px solid var(--input-border);
+    border-radius:8px;
+    background:var(--input-bg);
+    color:var(--input-text);
+    outline:none;
+    font-family:"SimSun","宋体",serif;
+    transition:background .2s ease, color .2s ease, border-color .2s ease;
+  }
+  input:focus,textarea:focus{border-color:var(--primary);}
+  textarea{min-height:66px;resize:vertical;}
+  .sign-date-row{display:flex;align-items:center;gap:8px;}
+  .sign-date-row input{flex:1;min-width:0;}
+
+  /* ================= 海报预览 ================= */
+  .poster-viewport{
+    position:relative;
+    width:100%;
+    max-width:450px;
+    margin:20px auto;
+    overflow:hidden;
+    background:#fff;
+    box-shadow:0 2px 14px rgba(0,0,0,.08);
+    border-radius:2px;
+  }
+
+  #poster{
+    position:relative;
+    width:450px;
+    min-height:400px;
+    padding:34px 26px 28px;
+    background:#fff;
+    border:1px solid #ececec;
+    font-family:"SimSun","宋体",serif;
+    font-size:15px;
+    line-height:1.5;
+    color:#000;
+    transform-origin:top left;
+  }
+  #poster .poster-watermark{
+    position:absolute;
+    bottom:120px;
+    left:50%;
+    transform:translateX(-50%);
+    width:450px;
+    opacity:.13;
+    z-index:0;
+    pointer-events:none;
+  }
+  #poster h1,
+  #poster .intro,
+  #poster #showRows,
+  #poster .sign{position:relative;z-index:1;}
+  #poster h1,
+  #poster .row .label,
+  #poster .stack .label,
+  #poster .sign,
+  #poster strong{font-weight:bold;}
+  #poster h1{font-size:18px;line-height:1.4;text-align:center;margin-bottom:10px;}
+  #poster .intro{
+    font-size:15px;
+    line-height:1.5;
+    text-indent:2em;
+    text-align:justify;
+    white-space:pre-wrap;
+    word-break:break-word;
+    margin-bottom:4px;
+  }
+  #poster .row{display:flex;align-items:flex-start;min-height:1.5em;}
+  #poster .row .label{flex:0 0 auto;white-space:pre;}
+  #poster .row .content{
+    flex:1 1 auto;
+    min-width:0;
+    white-space:pre-wrap;
+    word-break:break-word;
+    text-align:justify;
+  }
+  #poster .inline-field{
+    white-space:pre-wrap;
+    word-break:break-word;
+    text-align:left;
+    min-height:1.5em;
+  }
+  #poster .stack{
+    display:block;
+    white-space:pre-wrap;
+    word-break:break-word;
+    text-align:justify;
+    min-height:1.5em;
+  }
+  #poster .stack .label{display:block;}
+  #poster .stack .content{display:block;}
+  
+  /* 新增：让更多招聘信息字段上方空一行 */
+  #poster .more-info-block {
+    margin-top: 1.5em;
+  }
+
+  /* 关键修复点：移除 white-space: pre-wrap，修复多余空行 */
+  #poster .sign{
+    margin-top:16px;
+    text-align:right;
+    line-height:1.6;
+  }
+  #poster #showSignDatePreview{font-weight:normal;}
+
+  button.btn-generate{
+    display:block;
+    width:450px;
+    max-width:100%;
+    margin:0 auto;
+    padding:13px;
+    font-size:16px;
+    font-family:inherit;
+    background:var(--primary);
+    color:#fff;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+    box-shadow:0 6px 16px rgba(37,99,235,.18);
+    transition:background .2s ease, transform .1s ease;
+  }
+  button.btn-generate:hover{background:var(--primary-hover);}
+  button.btn-generate:active{transform:translateY(1px);}
+  button.btn-generate:disabled{background:var(--text-muted);cursor:not-allowed;box-shadow:none;}
+
+  #previewImg{display:none;max-width:100%;margin:15px auto 0;border-radius:8px;}
+  .zoom-tip{max-width:450px;margin:8px auto 0;font-size:12px;color:var(--text-muted);text-align:center;}
+  .proto-warn{
+    background:#fff3cd;
+    border:1px solid #ffe69c;
+    color:#664d03;
+    padding:12px 16px;
+    border-radius:8px;
+    margin:0 auto 16px;
+    max-width:450px;
+    font-size:13px;
+    line-height:1.6;
+  }
+  .proto-warn code{background:rgba(0,0,0,.06);padding:1px 5px;border-radius:3px;font-size:12px;}
+
+  /* ================= 自定义确认弹窗 ================= */
+  .modal-overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,.5);
+    z-index:1000;
+    display:none;
+    align-items:center;
+    justify-content:center;
+  }
+  .modal-overlay.open{display:flex;}
+  .modal-content{
+    background:var(--panel-bg);
+    color:var(--text);
+    padding:24px;
+    border-radius:12px;
+    width:90%;
+    max-width:400px;
+    box-shadow:0 10px 25px rgba(0,0,0,.2);
+  }
+  .modal-title{font-size:18px;font-weight:bold;margin-bottom:12px;}
+  .modal-desc{font-size:14px;color:var(--text-secondary);margin-bottom:16px;line-height:1.5;}
+  .modal-input{margin-bottom:20px;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:12px;}
+</style>
+</head>
+<body>
+
+<!-- ================= 顶部工具栏 ================= -->
+<div class="top-toolbar">
+  <div class="toolbar-left">
+    <button class="btn btn-primary" onclick="togglePanel()">项目历史</button>
+    <div class="project-info">
+      <strong id="currentProjectName">未选择项目</strong>
+      <span id="projectStats">共 0 项 · 0 KB</span>
+    </div>
+  </div>
+  <div class="toolbar-right">
+    <button class="btn" onclick="createProject()">新建项目</button>
+    <button class="btn" onclick="saveProject()" id="btnSave">保存当前</button>
+  </div>
+</div>
+
+<!-- ================= 项目列表面板 ================= -->
+<div class="side-panel" id="sidePanel">
+  <div class="panel-header">
+    <span>项目列表</span>
+    <button class="btn" style="padding:4px 8px;font-size:12px;" onclick="togglePanel()">关闭</button>
+  </div>
+  <div class="panel-list" id="panelList">
+    <div class="empty-tip">正在加载...</div>
+  </div>
+  <div class="panel-footer">
+    <button class="btn btn-danger" style="width:100%;" onclick="clearAllProjects()">清空全部项目</button>
+  </div>
+</div>
+
+<!-- ================= 海报选项卡片 ================= -->
+<div class="options-card">
+  <div class="options-title">海报选项</div>
+  <div class="options-grid">
+    <div class="option-item">
+      <span class="option-label">水印</span>
+      <label class="switch">
+        <input type="checkbox" id="watermarkToggle">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="option-item">
+      <span class="option-label">更多招聘信息</span>
+      <label class="switch">
+        <input type="checkbox" id="moreInfoToggle" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="option-item">
+      <span class="option-label">落款单位</span>
+      <label class="switch">
+        <input type="checkbox" id="signUnitToggle" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="option-item">
+      <span class="option-label">夜间模式</span>
+      <label class="switch">
+        <input type="checkbox" id="darkModeToggle">
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 表单与预览区 ================= -->
+<div class="input-box">
+  <div class="tip">大标题</div>
+  <input type="text" id="titleInput" value="大学城校区勤工助学岗位招聘（固定JYQ）">
+</div>
+
+<div class="input-box">
+  <div class="tip">开头说明</div>
+  <textarea id="introInput">因工作需要，现广州中医药大学大学城校区第一临床医学院办公室欲招助理**1**名，具体情况如下：</textarea>
+</div>
+
+<div id="fields"></div>
+
+<div class="input-box">
+  <div class="tip">落款单位</div>
+  <input type="text" id="signUnitInput" value="勤工助学管理服务中心">
+</div>
+
+<div class="input-box">
+  <div class="tip">落款时间</div>
+  <div class="sign-date-row">
+    <input type="text" id="signDateInput" value="2026 年 9 月">
+    <button type="button" class="btn btn-mini" id="btnCurrentMonth">使用当前月份</button>
+  </div>
+</div>
+
+<div class="poster-viewport" id="posterViewport">
+  <div id="poster">
+    <img src="./logo.png" class="poster-watermark" id="posterWatermark" alt="" style="display:none;">
+    <h1 id="showTitle"></h1>
+    <div class="intro" id="showIntro"></div>
+    <div id="showRows"></div>
+    <div class="sign" id="showSign"><div id="showSignUnitPreview"></div><div id="showSignDatePreview"></div></div>
+  </div>
+</div>
+<p class="zoom-tip" id="zoomTip"></p>
+
+<button class="btn-generate" onclick="generatePoster()" id="btnGenerate">生成海报</button>
+<img id="previewImg" alt="海报预览，长按保存">
+
+<!-- ================= 确认弹窗 ================= -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal-content">
+    <div class="modal-title" id="modalTitle">危险操作</div>
+    <div class="modal-desc" id="modalDesc">确定要执行此操作吗？</div>
+    <div class="modal-input" id="modalInputWrap" style="display:none;">
+      <input type="text" id="modalInput" placeholder="请输入指定文字">
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn btn-danger" id="modalConfirmBtn">确认</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   1. 原有逻辑：file:// 警告、数据定义、渲染、缩放、导出
+   ============================================================ */
+if (location.protocol === 'file:') {
+  const warn = document.createElement('div');
+  warn.className = 'proto-warn';
+  warn.innerHTML =
+    '<strong>⚠️ 检测到 file:// 协议</strong><br>' +
+    'Chrome 会阻止部分网络和截图功能，请使用本地服务器或部署到 Cloudflare Pages。';
+  document.body.insertBefore(warn, document.body.firstChild);
+}
+
+const FIELDS = [
+  { label:'工作地点：', value:'办公室' },
+  { label:'工作时间：', value:'周二、周三、周四\nB 班 14:30-17:00' },
+  { label:'工作内容：', value:'1、协助老师完成办公室日常事务\n2、完成部分办公室卫生打扫工作\n3、扫描、复印、整理、递送文件等' },
+  { label:'工作要求：', value:'1、工作认真细致\n2、不得迟到早退' },
+  { label:'工作待遇：', value:'23.7 元/小时' },
+  { label:'工资发放：', value:'次月月底中行卡划账' },
+  { label:'备　　注：', value:'**1、需至少满足两个班次**\n**2、大一、大二同学优先**\n3、至少工作至下学期第一个月\n4、同等条件下，家庭经济困难学生优先' },
+  { label:'报　　名：', value:'请符合条件并且有意参加此兼职的同学于**9月7日(周一)20:00前**发送**短信(短信内容需包含信息：办公室助理+姓名+性别+学号+年级专业+联系方式+可工作时间+是否为家庭经济困难学生+个人简历)**到**金同学13702732596**进行报名，报名通过者将于**9月7日**前收到明确**短信**回复，请注意查收。如有疑问也可在短信中咨询。', inline:true },
+  { label:'更多招聘信息请关注：', value:'杏林团学汇(gzucmys)', stacked:true }
+];
+
+const MORE_INFO_LABEL = '更多招聘信息请关注：';
+
+const $ = id => document.getElementById(id);
+const fieldsBox = $('fields');
+const rowsBox = $('showRows');
+
+const fieldBlocks = new Map();
+
+let watermarkEnabled = false;
+let moreInfoEnabled = true;
+let signUnitEnabled = true;
+let darkModeEnabled = false;
+
+function parseBold(text) {
+  let escaped = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return escaped.replace(/\*\*([\s\S]*?)\*\*/g, '<strong>$1</strong>');
+}
+
+function updatePreviewVisibility() {
+  const titleVal = $('titleInput').value.trim();
+  $('showTitle').style.display = titleVal ? '' : 'none';
+
+  const introVal = $('introInput').value.trim();
+  $('showIntro').style.display = introVal ? '' : 'none';
+
+  const unitVal = $('signUnitInput').value.trim();
+  const dateVal = $('signDateInput').value.trim();
+  const unitVisible = signUnitEnabled && !!unitVal;
+  const dateVisible = !!dateVal;
+
+  $('showSignUnitPreview').style.display = unitVisible ? '' : 'none';
+  $('showSignDatePreview').style.display = dateVisible ? '' : 'none';
+  $('showSign').style.display = (unitVisible || dateVisible) ? '' : 'none';
+
+  fieldBlocks.forEach((item, label) => {
+    let visible = item.ta.value.trim().length > 0;
+    if (label === MORE_INFO_LABEL && !moreInfoEnabled) visible = false;
+    item.block.style.display = visible ? '' : 'none';
+  });
+}
+
+function syncOptionControls() {
+  $('watermarkToggle').checked = watermarkEnabled;
+  $('moreInfoToggle').checked = moreInfoEnabled;
+  $('signUnitToggle').checked = signUnitEnabled;
+  $('darkModeToggle').checked = darkModeEnabled;
+}
+
+function applyWatermark() {
+  const wm = $('posterWatermark');
+  if (wm) wm.style.display = watermarkEnabled ? '' : 'none';
+  fit();
+}
+
+function setDarkMode(enabled, persist = true) {
+  darkModeEnabled = !!enabled;
+  document.body.classList.toggle('dark-mode', darkModeEnabled);
+  const cb = $('darkModeToggle');
+  if (cb) cb.checked = darkModeEnabled;
+  if (persist) {
+    try {
+      localStorage.setItem('posterDarkMode', darkModeEnabled ? '1' : '0');
+    } catch (e) {}
+  }
+}
+
+// 生成输入区
+FIELDS.forEach((f) => {
+  const box = document.createElement('div');
+  box.className = 'input-box';
+  const tip = document.createElement('div');
+  tip.className = 'tip';
+  tip.textContent = f.label.replace(/：$/, '') + '（输入**文字**可加粗）';
+  const ta = document.createElement('textarea');
+  ta.value = f.value;
+  ta.dataset.fieldLabel = f.label;
+  box.append(tip, ta);
+  fieldsBox.appendChild(box);
+
+  let previewBlock = null;
+
+  if (f.inline) {
+    const div = document.createElement('div');
+    div.className = 'inline-field';
+    previewBlock = div;
+
+    const renderInline = () => {
+      div.innerHTML = '';
+      const strong = document.createElement('strong');
+      strong.textContent = f.label;
+      div.appendChild(strong);
+      const span = document.createElement('span');
+      span.innerHTML = parseBold(ta.value);
+      div.appendChild(span);
+    };
+
+    renderInline();
+    ta.addEventListener('input', () => {
+      renderInline();
+      updatePreviewVisibility();
+    });
+    rowsBox.appendChild(div);
+  } else if (f.stacked) {
+    const row = document.createElement('div');
+    row.className = 'stack';
+    if (f.label === MORE_INFO_LABEL) {
+      row.classList.add('more-info-block');
+    }
+    previewBlock = row;
+
+    const labelEl = document.createElement('span');
+    labelEl.className = 'label';
+    labelEl.textContent = f.label;
+
+    const contentEl = document.createElement('span');
+    contentEl.className = 'content';
+    contentEl.innerHTML = parseBold(f.value);
+
+    row.append(labelEl, contentEl);
+    rowsBox.appendChild(row);
+
+    ta.addEventListener('input', () => {
+      contentEl.innerHTML = parseBold(ta.value);
+      updatePreviewVisibility();
+    });
+  } else {
+    const row = document.createElement('div');
+    row.className = 'row';
+    previewBlock = row;
+
+    const labelEl = document.createElement('span');
+    labelEl.className = 'label';
+    labelEl.textContent = f.label;
+
+    const contentEl = document.createElement('span');
+    contentEl.className = 'content';
+    contentEl.innerHTML = parseBold(f.value);
+
+    row.append(labelEl, contentEl);
+    rowsBox.appendChild(row);
+
+    ta.addEventListener('input', () => {
+      contentEl.innerHTML = parseBold(ta.value);
+      updatePreviewVisibility();
+    });
+  }
+
+  fieldBlocks.set(f.label, { block: previewBlock, ta });
+});
+
+// 绑定基础输入框
+$('titleInput').addEventListener('input', e => {
+  $('showTitle').textContent = e.target.value;
+  updatePreviewVisibility();
+});
+
+$('introInput').addEventListener('input', e => {
+  $('showIntro').innerHTML = parseBold(e.target.value);
+  updatePreviewVisibility();
+});
+
+$('signUnitInput').addEventListener('input', e => {
+  $('showSignUnitPreview').innerHTML = parseBold(e.target.value);
+  updatePreviewVisibility();
+});
+
+$('signDateInput').addEventListener('input', e => {
+  $('showSignDatePreview').innerHTML = parseBold(e.target.value);
+  updatePreviewVisibility();
+});
+
+['titleInput','introInput','signUnitInput','signDateInput'].forEach(id => {
+  $(id).dispatchEvent(new Event('input'));
+});
+
+updatePreviewVisibility();
+
+// 缩放逻辑
+const POSTER_W = 450;
+const viewport = $('posterViewport');
+const poster = $('poster');
+const zoomTip = $('zoomTip');
+let scale = 1;
+
+function fit() {
+  const avail = viewport.clientWidth || POSTER_W;
+  const next = Math.min(1, avail / POSTER_W);
+  if (Math.abs(next - scale) > 1e-4) {
+    scale = next;
+    poster.style.transform = 'scale(' + scale + ')';
+  }
+  viewport.style.height = poster.offsetHeight * scale + 'px';
+  zoomTip.textContent = scale < 0.999
+    ? '当前按 ' + Math.round(scale * 100) + '% 缩放预览 · 导出仍为 450px'
+    : '';
+}
+
+if ('ResizeObserver' in window) {
+  new ResizeObserver(fit).observe(poster);
+}
+window.addEventListener('resize', fit);
+window.addEventListener('load', fit);
+fit();
+
+// 选项开关与事件
+$('watermarkToggle').addEventListener('change', e => {
+  watermarkEnabled = e.target.checked;
+  applyWatermark();
+});
+
+$('moreInfoToggle').addEventListener('change', e => {
+  moreInfoEnabled = e.target.checked;
+  updatePreviewVisibility();
+  fit();
+});
+
+$('signUnitToggle').addEventListener('change', e => {
+  signUnitEnabled = e.target.checked;
+  updatePreviewVisibility();
+  fit();
+});
+
+$('darkModeToggle').addEventListener('change', e => {
+  setDarkMode(e.target.checked);
+});
+
+$('btnCurrentMonth').addEventListener('click', () => {
+  const now = new Date();
+  $('signDateInput').value = `${now.getFullYear()} 年 ${now.getMonth() + 1} 月`;
+  $('signDateInput').dispatchEvent(new Event('input'));
+  fit();
+});
+
+// 初始化主题（刷新保持）
+(function initTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem('posterDarkMode'); } catch (e) {}
+  setDarkMode(saved === '1', false);
+})();
+
+syncOptionControls();
+applyWatermark();
+updatePreviewVisibility();
+fit();
+
+// 生成海报 (snapdom)
+async function generatePoster(){
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+
+  const clone = poster.cloneNode(true);
+  clone.style.transform = 'none';
+  clone.style.width = POSTER_W + 'px';
+  clone.style.position = 'absolute';
+  clone.style.left = '-9999px';
+  clone.style.top = '0';
+  document.body.appendChild(clone);
+
+  const btn = $('btnGenerate');
+  btn.disabled = true; btn.textContent = '生成中...';
+
+  try {
+    const imgEl = await snapdom.toPng(clone, { scale: 2, backgroundColor: '#ffffff' });
+    const dataUrl = imgEl.src;
+    const preview = $('previewImg');
+    preview.src = dataUrl;
+    preview.style.display = 'block';
+
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+      alert('导出成功！请长按下方图片保存');
+    } else {
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = '招聘海报.png';
+      document.body.appendChild(link); link.click(); link.remove();
+    }
+  } catch (err) {
+    console.error('导出失败：', err);
+    alert('导出失败：' + (err && err.message ? err.message : err));
+  } finally {
+    document.body.removeChild(clone);
+    btn.disabled = false; btn.textContent = '生成海报';
+  }
+}
+
+
+/* ============================================================
+   2. IndexedDB 本地缓存封装
+   ============================================================ */
+const IDB = {
+  dbName: 'PosterAppDB',
+  dbVersion: 1,
+  db: null,
+  init() {
+    return new Promise((resolve) => {
+      const req = indexedDB.open(this.dbName, this.dbVersion);
+      req.onupgradeneeded = e => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('cache')) db.createObjectStore('cache');
+      };
+      req.onsuccess = e => { this.db = e.target.result; resolve(); };
+      req.onerror = () => { console.warn('IndexedDB 初始化失败，本地缓存不可用'); resolve(); };
+    });
+  },
+  async get(key) {
+    if (!this.db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = this.db.transaction('cache', 'readonly');
+        const req = tx.objectStore('cache').get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch { resolve(null); }
+    });
+  },
+  async set(key, val) {
+    if (!this.db) return;
+    return new Promise((resolve) => {
+      try {
+        const tx = this.db.transaction('cache', 'readwrite');
+        tx.objectStore('cache').put(val, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch { resolve(); }
+    });
+  },
+  async delete(key) {
+    if (!this.db) return;
+    return new Promise((resolve) => {
+      try {
+        const tx = this.db.transaction('cache', 'readwrite');
+        tx.objectStore('cache').delete(key);
+        tx.oncomplete = () => resolve();
+      } catch { resolve(); }
+    });
+  },
+  async clear() {
+    if (!this.db) return;
+    return new Promise((resolve) => {
+      try {
+        const tx = this.db.transaction('cache', 'readwrite');
+        tx.objectStore('cache').clear();
+        tx.oncomplete = () => resolve();
+      } catch { resolve(); }
+    });
+  }
+};
+
+
+/* ============================================================
+   3. 项目管理核心业务
+   ============================================================ */
+let currentProjectId = null;
+let currentProjectName = '';
+let projectList = [];
+let listCacheSize = 0;
+
+// 收集当前表单数据
+function collectData() {
+  const fieldsData = {};
+  document.querySelectorAll('textarea[data-field-label]').forEach(ta => {
+    fieldsData[ta.dataset.fieldLabel] = ta.value;
+  });
+
+  const signUnit = $('signUnitInput').value;
+  const signDate = $('signDateInput').value;
+
+  return {
+    title: $('titleInput').value,
+    intro: $('introInput').value,
+    signUnit,
+    signDate,
+    // 兼容旧版本字段
+    sign: [signUnit, signDate].filter(v => v.trim()).join('\n'),
+    fields: fieldsData,
+    watermarkEnabled,
+    showMoreInfo: moreInfoEnabled,
+    showSignUnit: signUnitEnabled,
+    darkMode: darkModeEnabled
+  };
+}
+
+// 回填表单数据
+function restoreData(data) {
+  data = data || {};
+
+  $('titleInput').value = data.title || '';
+  $('introInput').value = data.intro || '';
+
+  // 落款兼容：旧数据只有 sign 时，第一行作为单位，剩余行作为时间
+  let unit = data.signUnit;
+  let date = data.signDate;
+
+  if (unit === undefined && date === undefined && typeof data.sign === 'string') {
+    const lines = data.sign.split(/\r?\n/);
+    unit = (lines[0] || '').trim();
+    date = lines.slice(1).join('\n').trim();
+  }
+
+  if (unit === undefined) unit = '勤工助学管理服务中心';
+  if (date === undefined) date = '2026 年 9 月';
+
+  $('signUnitInput').value = unit;
+  $('signDateInput').value = date;
+
+  watermarkEnabled = data.watermarkEnabled === true;
+  moreInfoEnabled = data.showMoreInfo !== false;
+  signUnitEnabled = data.showSignUnit !== false;
+
+  if (typeof data.darkMode === 'boolean') {
+    setDarkMode(data.darkMode, true);
+  }
+
+  syncOptionControls();
+
+  ['titleInput','introInput','signUnitInput','signDateInput'].forEach(id => {
+    $(id).dispatchEvent(new Event('input'));
+  });
+
+  document.querySelectorAll('textarea[data-field-label]').forEach(ta => {
+    const label = ta.dataset.fieldLabel;
+    if (data.fields && data.fields[label] !== undefined) {
+      ta.value = data.fields[label];
+    } else {
+      const f = FIELDS.find(x => x.label === label);
+      ta.value = f ? f.value : '';
+    }
+    ta.dispatchEvent(new Event('input'));
+  });
+
+  applyWatermark();
+  updatePreviewVisibility();
+  fit();
+}
+
+// UI 更新
+function updateUIForCurrentProject() {
+  $('currentProjectName').textContent = currentProjectId ? currentProjectName : '未选择项目';
+}
+
+function updateStats(size) {
+  listCacheSize = size || 0;
+  const kb = (listCacheSize / 1024).toFixed(1);
+  $('projectStats').textContent = `共 ${projectList.length} 项 · ${kb} KB`;
+}
+
+// 切换侧边栏
+function togglePanel() {
+  $('sidePanel').classList.toggle('open');
+  if ($('sidePanel').classList.contains('open')) {
+    loadProjects();
+  }
+}
+
+// 请求 D1 加载列表
+async function loadProjects() {
+  try {
+    const cached = await IDB.get('project_list');
+    if (cached && Array.isArray(cached.projects)) {
+      projectList = cached.projects;
+      renderList();
+      updateStats(cached.totalSize);
+    }
+
+    const res = await fetch('/api/projects');
+    if (!res.ok) throw new Error('获取项目列表失败');
+    const data = await res.json();
+    projectList = data.projects || [];
+
+    let totalSize = 0;
+    projectList.forEach(p => totalSize += (p.size || 0));
+    await IDB.set('project_list', { projects: projectList, totalSize });
+
+    renderList();
+    updateStats(totalSize);
+  } catch (err) {
+    console.error(err);
+    if (projectList.length === 0) {
+      $('panelList').innerHTML = '<div class="empty-tip">加载失败，请检查网络</div>';
+    }
+  }
+}
+
+// 渲染列表
+function renderList() {
+  const box = $('panelList');
+  box.innerHTML = '';
+
+  if (projectList.length === 0) {
+    box.innerHTML = '<div class="empty-tip">还没有保存的项目<br>点击上方“新建项目”开始记录</div>';
+    return;
+  }
+
+  projectList.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'project-item' + (p.id === currentProjectId ? ' active' : '');
+
+    const meta = document.createElement('div');
+    meta.className = 'project-meta';
+
+    const name = document.createElement('div');
+    name.className = 'project-name';
+    name.textContent = p.name;
+
+    const time = document.createElement('div');
+    time.className = 'project-time';
+    const d = new Date(p.updated_at);
+    time.textContent = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+
+    meta.append(name, time);
+
+    const btnDel = document.createElement('button');
+    btnDel.className = 'btn btn-delete';
+    btnDel.textContent = '删除';
+    btnDel.onclick = (e) => { e.stopPropagation(); deleteProject(p.id, p.name); };
+
+    div.append(meta, btnDel);
+    div.onclick = () => openProject(p.id, p.name);
+    box.appendChild(div);
+  });
+}
+
+// 新建项目
+async function createProject() {
+  let name = prompt('请输入项目名称：', $('titleInput').value.trim() || '未命名项目');
+  if (name === null) return;
+  name = name.trim() || '未命名项目';
+  if (name.length > 100) return alert('项目名称不能超过 100 个字');
+
+  const dataStr = JSON.stringify(collectData());
+  if (new TextEncoder().encode(dataStr).length > 1024 * 1024) {
+    return alert('当前内容过大（超过 1MB），无法保存');
+  }
+
+  $('btnSave').disabled = true; $('btnSave').textContent = '创建中...';
+  try {
+    const res = await fetch('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, data: dataStr })
+    });
+    const resData = await res.json();
+    if (!res.ok) throw new Error(resData.error || '创建失败');
+
+    currentProjectId = resData.id;
+    currentProjectName = name;
+    updateUIForCurrentProject();
+
+    await IDB.set('draft_' + currentProjectId, dataStr);
+    await loadProjects();
+  } catch (err) {
+    alert('创建失败：' + err.message);
+  } finally {
+    $('btnSave').disabled = false; $('btnSave').textContent = '保存当前';
+  }
+}
+
+// 保存当前项目
+async function saveProject() {
+  if (!currentProjectId) {
+    return alert('请先点击“新建项目”保存您的第一个版本！');
+  }
+
+  const dataStr = JSON.stringify(collectData());
+  if (new TextEncoder().encode(dataStr).length > 1024 * 1024) {
+    return alert('当前内容过大（超过 1MB），无法保存');
+  }
+
+  $('btnSave').disabled = true; $('btnSave').textContent = '保存中...';
+  try {
+    const res = await fetch('/api/projects/' + currentProjectId, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: currentProjectName, data: dataStr })
+    });
+    const resData = await res.json();
+    if (!res.ok) throw new Error(resData.error || '保存失败');
+
+    await IDB.set('draft_' + currentProjectId, dataStr);
+    alert('保存成功！');
+    await loadProjects();
+  } catch (err) {
+    alert('保存失败：' + err.message);
+  } finally {
+    $('btnSave').disabled = false; $('btnSave').textContent = '保存当前';
+  }
+}
+
+// 打开项目
+async function openProject(id, name) {
+  if (currentProjectId === id) {
+    $('sidePanel').classList.remove('open');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/projects/' + id);
+    const resData = await res.json();
+    if (!res.ok) throw new Error(resData.error || '打开失败');
+
+    const data = JSON.parse(resData.project.data);
+    restoreData(data);
+
+    currentProjectId = id;
+    currentProjectName = resData.project.name;
+    updateUIForCurrentProject();
+
+    await IDB.set('draft_' + currentProjectId, resData.project.data);
+    renderList();
+    $('sidePanel').classList.remove('open');
+  } catch (err) {
+    alert('打开失败：' + err.message);
+  }
+}
+
+// 删除单条
+async function deleteProject(id, name) {
+  if (!confirm(`确定要删除项目「${name}」吗？此操作不可恢复。`)) return;
+
+  try {
+    const res = await fetch('/api/projects/' + id, { method: 'DELETE' });
+    if (!res.ok) {
+      const d = await res.json();
+      throw new Error(d.error || '删除失败');
+    }
+
+    await IDB.delete('draft_' + id);
+    if (currentProjectId === id) {
+      currentProjectId = null;
+      currentProjectName = '';
+      updateUIForCurrentProject();
+    }
+
+    await loadProjects();
+  } catch (err) {
+    alert('删除失败：' + err.message);
+  }
+}
+
+// 弹窗逻辑
+function openModal(title, desc, requireInput, confirmText) {
+  return new Promise((resolve) => {
+    $('modalTitle').textContent = title;
+    $('modalDesc').textContent = desc;
+    $('modalInput').value = '';
+
+    const wrap = $('modalInputWrap');
+    const input = $('modalInput');
+
+    if (requireInput) {
+      wrap.style.display = 'block';
+      input.placeholder = `请输入“${confirmText}”以确认`;
+    } else {
+      wrap.style.display = 'none';
+    }
+
+    $('confirmModal').classList.add('open');
+
+    const btn = $('modalConfirmBtn');
+    const newBtn = btn.cloneNode(true);
+    btn.parentNode.replaceChild(newBtn, btn);
+
+    newBtn.onclick = () => {
+      if (requireInput && input.value !== confirmText) {
+        return alert('输入的确认文字不正确');
+      }
+      $('confirmModal').classList.remove('open');
+      resolve(true);
+    };
+
+    window._modalResolve = resolve;
+  });
+}
+
+function closeModal() {
+  $('confirmModal').classList.remove('open');
+  if (window._modalResolve) { window._modalResolve(false); window._modalResolve = null; }
+}
+
+// 清空全部
+async function clearAllProjects() {
+  const ok = await openModal('清空全部项目', '此操作将永久删除所有云端和本地的历史记录，不可恢复！', true, '确认清空');
+  if (!ok) return;
+
+  try {
+    const res = await fetch('/api/projects', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm: 'DELETE_ALL' })
+    });
+    if (!res.ok) {
+      const d = await res.json();
+      throw new Error(d.error || '清空失败');
+    }
+
+    await IDB.clear();
+    projectList = [];
+    currentProjectId = null;
+    currentProjectName = '';
+    updateUIForCurrentProject();
+    renderList();
+    updateStats(0);
+    alert('所有项目已清空');
+  } catch (err) {
+    alert('清空失败：' + err.message);
+  }
+}
+
+// 启动时初始化
+(async function init() {
+  await IDB.init();
+
+  const lastId = await IDB.get('last_project_id');
+  if (lastId) {
+    try {
+      const res = await fetch('/api/projects/' + lastId);
+      if (res.ok) {
+        const data = await res.json();
+        restoreData(JSON.parse(data.project.data));
+        currentProjectId = lastId;
+        currentProjectName = data.project.name;
+        updateUIForCurrentProject();
+      }
+    } catch(e) {}
+  }
+
+  loadProjects();
+})();
+
+// 拦截新建和保存，写入 last_project_id
+const origCreate = createProject;
+createProject = async function() {
+  await origCreate();
+  if (currentProjectId) IDB.set('last_project_id', currentProjectId);
+};
+
+const origOpen = openProject;
+openProject = async function(id, name) {
+  await origOpen(id, name);
+  if (currentProjectId) IDB.set('last_project_id', currentProjectId);
+};
+</script>
+</body>
+</html>
